@@ -1,0 +1,23 @@
+Foi utilizado FastAPI porque ele já vem pronto para fazer coisas que no Flask exigiriam mais trabalho. Por exemplo, ele cria automaticamente a documentação da API (Swagger/OpenAPI), valida e transforma os dados que  envia e recebe, e ainda permite usar código assíncrono (async) de forma simples, o que é útil para trabalhar com Redis ou APIs externas como a do Genius. No Flask, você conseguiria fazer tudo isso também, mas teria que instalar bibliotecas extras e escrever mais código manualmente para cada parte, enquanto o FastAPI já resolve de forma prática e rápida.
+
+## O que essa API faz?
+- Busca o artista na API do Genius e retorna as 10 músicas mais populares.
+- Gera um transaction_id UUID v4 e salva uma entrada em DynamoDB com transaction_id, artist_name, keep_in_cache e timestamp.
+- Salva os dados retornados da consulta no Redis com TTL de 7 dias.
+- Ao consultar, verifica se existe transação para o artista no DynamoDB e, se houver e a entrada indicar cache ativo, tenta retornar os dados do Redis.
+- Permite controlar via query string o comportamento de cache: cache=false força limpeza do cache para aquela transação e marca keep_in_cache como false no DynamoDB. O parâmetro opcional cache padrão (ausente) usa a lógica de cache existente.
+
+## Tecnologias e decisões
+- FastAPI (fornece OpenAPI / Swagger automaticamente).
+- requests para chamadas à API do Genius (api.genius.com), pesquisando o artista e usando /artists/{id}/songs?sort=popularity.
+- boto3 para DynamoDB.
+- redis.asyncio para cache assíncrono no Redis.
+- DynamoDB: o código tenta usar uma GSI chamada artist_name-index para consultar por artista; se a GSI não existir, faz um scan.
+-Configuração por variáveis de ambiente.
+
+## Variáveis de ambiente que você deve configurar
+- GENIUS_API_TOKEN — obrigatório (Bearer token do Genius).
+- DYNAMODB_TABLE — opcional (padrão GeniusTransactions). Garanta que a tabela exista.
+- AWS_REGION — opcional (padrão us-east-1).
+- REDIS_URL — opcional (padrão redis://localhost:6379/0).
+- AWS credentials (AWS_ACCESS_KEY_ID/AWS_SECRET_ACCESS_KEY) para o boto3 funcionar.
