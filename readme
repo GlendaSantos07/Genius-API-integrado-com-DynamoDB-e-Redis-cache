@@ -1,23 +1,63 @@
+# Genius Artist Top Songs API
+
+Esta é uma API em **FastAPI** que permite buscar as 10 músicas mais populares de um artista usando a API do Genius. Além disso, a aplicação registra transações no **DynamoDB** e mantém o resultado em cache no **Redis** por 7 dias.
+
+## Funcionalidades
+- Busca artista no Genius e retorna as 10 músicas mais populares.
+- Gera um `transaction_id` UUIDv4 e salva a transação no DynamoDB.
+- Armazena os dados no Redis por 7 dias.
+- Permite controlar o uso de cache via query string (`cache=false` limpa o cache e força atualização).
+- Documentação automática via OpenAPI/Swagger.
+
+## Requisitos
+- Python 3.9 ou superior
+- Redis (local ou remoto)
+- AWS DynamoDB (local ou remoto)
+- Token da API do Genius
+
+## Instalação
+1. Clone o repositório:
+```bash
+git clone <repo_url>
+cd <repo_dir>
+
+python -m venv .venv # crie um ambiente virtual
+.venv/Scripts/Activate # Para Windows
+source .venv/bin/activate # Para Mac
+```
+
+2. Instale as dependências:
+```bash
+pip install fastapi uvicorn requests boto3 redis
+```
+
+3. Configure variáveis de ambiente:
+```bash
+export GENIUS_API_TOKEN=<seu_token>
+export DYNAMODB_TABLE=GeniusTransactions
+export AWS_REGION=us-east-1
+export REDIS_URL=redis://localhost:6379/0
+export AWS_ACCESS_KEY_ID="SUA_ACCESS_KEY"
+export AWS_SECRET_ACCESS_KEY="SUA_SECRET_KEY"
+```
+
+> Certifique-se de que suas credenciais AWS estão configuradas para o `boto3` acessar o DynamoDB.
+
+## Execução
+```bash
+uvicorn main:app --reload
+```
+
+Acesse a documentação da API em: [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs)
+
+## Endpoints
+- `GET /artist?name=<nome_do_artista>&cache=<true|false>`: Retorna as 10 músicas mais populares de um artista. O parâmetro `cache` é opcional.
+
+## Observações
+- Recomenda-se criar um *Global Secondary Index* (GSI) no DynamoDB com a chave `artist_name` para consultas mais rápidas.
+- O cache em Redis tem validade de 7 dias. Se `cache=false` for passado, o cache é limpo e a transação no DynamoDB é atualizada para não usar cache.
+
+## Rodar localmente com Docker (opcional)
+Você pode criar um `docker-compose` com Redis local para facilitar testes, mas não está incluído neste README.
+
 Foi utilizado FastAPI porque ele já vem pronto para fazer coisas que no Flask exigiriam mais trabalho. Por exemplo, ele cria automaticamente a documentação da API (Swagger/OpenAPI), valida e transforma os dados que  envia e recebe, e ainda permite usar código assíncrono (async) de forma simples, o que é útil para trabalhar com Redis ou APIs externas como a do Genius. No Flask, você conseguiria fazer tudo isso também, mas teria que instalar bibliotecas extras e escrever mais código manualmente para cada parte, enquanto o FastAPI já resolve de forma prática e rápida.
-
-## O que essa API faz?
-- Busca o artista na API do Genius e retorna as 10 músicas mais populares.
-- Gera um transaction_id UUID v4 e salva uma entrada em DynamoDB com transaction_id, artist_name, keep_in_cache e timestamp.
-- Salva os dados retornados da consulta no Redis com TTL de 7 dias.
-- Ao consultar, verifica se existe transação para o artista no DynamoDB e, se houver e a entrada indicar cache ativo, tenta retornar os dados do Redis.
-- Permite controlar via query string o comportamento de cache: cache=false força limpeza do cache para aquela transação e marca keep_in_cache como false no DynamoDB. O parâmetro opcional cache padrão (ausente) usa a lógica de cache existente.
-
-## Tecnologias e decisões
-- FastAPI (fornece OpenAPI / Swagger automaticamente).
-- requests para chamadas à API do Genius (api.genius.com), pesquisando o artista e usando /artists/{id}/songs?sort=popularity.
-- boto3 para DynamoDB.
-- redis.asyncio para cache assíncrono no Redis.
-- DynamoDB: o código tenta usar uma GSI chamada artist_name-index para consultar por artista; se a GSI não existir, faz um scan.
--Configuração por variáveis de ambiente.
-
-## Variáveis de ambiente que você deve configurar
-- GENIUS_API_TOKEN — obrigatório (Bearer token do Genius).
-- DYNAMODB_TABLE — opcional (padrão GeniusTransactions). Garanta que a tabela exista.
-- AWS_REGION — opcional (padrão us-east-1).
-- REDIS_URL — opcional (padrão redis://localhost:6379/0).
-- AWS credentials (AWS_ACCESS_KEY_ID/AWS_SECRET_ACCESS_KEY) para o boto3 funcionar.
